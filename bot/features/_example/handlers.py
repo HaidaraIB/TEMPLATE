@@ -1,7 +1,7 @@
 """Example feature: a menu screen and a one-step conversation.
 
-Copy this folder, rename it, rename the `example.*` locale keys, add the feature to
-`FEATURES` in `bot/app.py`. Delete what you don't need.
+Generate your own with `python -m bot new-feature <name> [--admin]`, then replace the
+screens and texts. Delete what you don't need.
 """
 
 from enum import IntEnum, auto
@@ -15,16 +15,16 @@ from bot.core.context import BotContext
 from bot.core.guards import guard
 from bot.core.keyboards import Home, menu
 from bot.core.menu import user_home_markup
+from bot.features import home
 from bot.features._example.callbacks import CB
 from bot.features._example.keyboards import example_menu_markup
-from bot.features.home import conversation
 
 
 class State(IntEnum):
     TEXT = auto()
 
 
-@guard()  # `@guard(permission=Permission.X)` for admin features
+@guard()  # admin features: @guard(admin=True) or @guard(permission=Permission.X)
 async def show_menu(update: Update, context: BotContext) -> int:
     assert update.callback_query is not None
     await update.callback_query.edit_message_text(
@@ -57,7 +57,7 @@ async def receive_text(update: Update, context: BotContext) -> int:
 menu_handler = CallbackQueryHandler(show_menu, pattern(CB.MENU))
 
 handlers = [
-    conversation(
+    home.conversation(
         "example",
         entry_points=[CallbackQueryHandler(ask_text, pattern(CB.ASK))],
         states={State.TEXT: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_text)]},

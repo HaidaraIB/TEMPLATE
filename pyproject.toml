@@ -1,8 +1,11 @@
 [project]
 name = "telegram-bot-template"
-version = "2.0.0"
+version = "2.3.0"
 description = "Production-ready python-telegram-bot template: admins, permissions, broadcast, force-join, i18n."
 requires-python = ">=3.12"
+license = "LicenseRef-Proprietary"
+license-files = ["LICENSE"]
+classifiers = ["Private :: Do Not Upload"]
 dependencies = [
     "python-telegram-bot[job-queue,callback-data,rate-limiter]==22.8",
     "ptbcontrib @ git+https://github.com/python-telegram-bot/ptbcontrib.git@3fccff10526d19a21f595a23529102a1dd13f976",
@@ -25,10 +28,11 @@ dev = [
     "ruff>=0.17.7",
     "mypy>=2.4",
     "pre-commit>=4.7",
+    "pip-audit>=2.10",
 ]
 
 [build-system]
-requires = ["setuptools>=75"]
+requires = ["setuptools>=77"]  # PEP 639 license metadata
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]

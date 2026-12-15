@@ -25,8 +25,8 @@ from bot.repositories import ForceJoinChatRepository
 def test_application_builds_and_wires_features() -> None:
     app = build_application(get_settings())
     assert min(app.handlers) == -101  # flood protection, then the user loader
-    assert [m.callback_data for m in USER_MENU] == ["settings.menu"]
-    assert len(ADMIN_MENU) == 9
+    assert "settings.menu" in [m.callback_data for m in USER_MENU]
+    assert len(ADMIN_MENU) >= 9  # the template's sections, plus any you add
     callbacks = [m.callback_data for m in ADMIN_MENU]
     assert len(callbacks) == len(set(callbacks))
 

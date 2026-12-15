@@ -146,13 +146,20 @@ flowchart LR
 
 ### Add a feature
 
-1. Copy `bot/features/_example` to `bot/features/<name>` and rename the `example.` prefixes
-   in `callbacks.py`.
-2. Add your texts to **every** file in `bot/locales/` (the tests fail if one is missing).
-3. Write handlers: decorate with `@guard(...)`, use `context.t()`, use `menu()` for keyboards.
-4. Declare the feature in `__init__.py`: `handlers`, `user_menu` / `admin_menu` items
-   for a home-screen button, and optionally `setup` to schedule jobs.
-5. Add it to `FEATURES` in `bot/app.py` (before `home`, conversations before plain handlers).
+```bash
+python -m bot new-feature orders           # button on the user home screen
+python -m bot new-feature reports --admin  # button in the admin panel, admins only
+```
+
+This creates `bot/features/<name>/` from `features/_example` (a menu screen and a one-step
+conversation that already work), adds `<name>.*` texts to every locale file and registers the
+feature in `FEATURES`. Then:
+
+1. Replace the screens in `handlers.py` and the texts in `bot/locales/*.json`.
+2. For a specific admin permission, use `@guard(permission=Permission.X)` and
+   `MenuItem(..., Permission.X)` (see "Add an admin permission").
+3. Optionally schedule jobs in a `setup` hook (see the backup feature).
+4. Run `pytest`. Keep conversations before plain handlers in `FEATURES` if their updates overlap.
 
 ### Add an admin permission
 
@@ -211,10 +218,18 @@ Recurring jobs (like the daily backup) don't need it: schedule them in a feature
 ## Development
 
 ```bash
-pip install -e ".[postgres]" pytest pytest-asyncio ruff mypy pre-commit
+pip install -e ".[postgres,mtproto]" --group dev   # pip >= 25.1
 pre-commit install
 ruff check . && ruff format --check . && mypy && pytest
+python -m pip_audit --skip-editable                # known vulnerabilities in dependencies
 ```
+
+CI runs all of the above on every push and weekly; Dependabot opens weekly update PRs.
+Release notes are in [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+Proprietary, all rights reserved. See [LICENSE](LICENSE).
 
 `tests/test_flows.py` runs real `Update` JSON through the full application with a fake
 Telegram transport (`tests/fake_telegram.py`). Use it as the pattern for testing new features.

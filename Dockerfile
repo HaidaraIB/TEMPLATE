@@ -10,7 +10,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY pyproject.toml alembic.ini ./
+COPY pyproject.toml alembic.ini LICENSE ./
 COPY migrations ./migrations
 COPY bot ./bot
 RUN pip install --no-cache-dir -e ".[postgres]"

@@ -14,6 +14,7 @@ from telegram import Update
 from bot.app import App, build_application
 from bot.config import get_settings
 from bot.core.db import session_scope
+from bot.core.menu import ADMIN_MENU
 from bot.features.broadcast.service import process_queue
 from bot.features.force_join import service as force_join_service
 from bot.models import Permission
@@ -102,7 +103,7 @@ async def test_start_registers_user_and_shows_menu(bot: tuple[App, FakeTelegram]
     await send(app, 42, "/start")
     (welcome,) = tg.sent("sendMessage")
     assert welcome["text"] == "Welcome..."
-    assert buttons(welcome) == ["settings.menu"]
+    assert "settings.menu" in buttons(welcome)
     async with session_scope() as s:
         assert await UserRepository(s).get(42) is not None
 
@@ -110,8 +111,9 @@ async def test_start_registers_user_and_shows_menu(bot: tuple[App, FakeTelegram]
 async def test_owner_admin_panel_has_every_section(bot: tuple[App, FakeTelegram]) -> None:
     app, tg = bot
     await send(app, OWNER_ID, "/admin")
-    menu = tg.sent("sendMessage")[-1]
-    assert buttons(menu) == [
+    menu = buttons(tg.sent("sendMessage")[-1])
+    assert menu == [m.callback_data for m in ADMIN_MENU]  # the owner sees everything
+    template_sections = [
         "stats.menu",
         "admins.menu",
         "users.menu",
@@ -122,6 +124,7 @@ async def test_owner_admin_panel_has_every_section(bot: tuple[App, FakeTelegram]
         "maintenance.menu",
         "ids.toggle",
     ]
+    assert [c for c in menu if c in template_sections] == template_sections
 
 
 async def test_non_admin_cannot_open_admin_sections(bot: tuple[App, FakeTelegram]) -> None:
@@ -148,7 +151,9 @@ async def test_add_admin_with_permissions_then_limited_menu(bot: tuple[App, Fake
 
     tg.reset()
     await send(app, 42, "/admin")
-    assert buttons(tg.sent("sendMessage")[-1]) == ["broadcast.menu"]
+    menu = buttons(tg.sent("sendMessage")[-1])
+    assert "broadcast.menu" in menu
+    assert not {"stats.menu", "admins.menu", "ban.menu", "backup.now"} & set(menu)
 
 
 async def test_ban_silences_user(bot: tuple[App, FakeTelegram]) -> None:
