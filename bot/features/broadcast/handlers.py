@@ -17,8 +17,8 @@ from bot.core.keyboards import menu
 from bot.core.menu import admin_home_markup
 from bot.features.broadcast.callbacks import CB
 from bot.features.broadcast.keyboards import audience_markup
-from bot.features.broadcast.service import send_copies
-from bot.features.home import fallbacks
+from bot.features.broadcast.service import broadcast
+from bot.features.home import conversation
 from bot.models import Permission
 from bot.repositories import UserRepository
 
@@ -125,9 +125,16 @@ def _start_in_background(update: Update, context: BotContext, recipients: Iterab
     lang, targets = context.lang, list(recipients)
 
     async def run() -> None:
-        result = await send_copies(context.bot, from_chat_id, message_id, targets)
+        result = await broadcast(context.bot, from_chat_id, message_id, targets)
         await context.bot.send_message(
-            admin_chat_id, t(lang, "broadcast.finished", sent=result.sent, failed=result.failed)
+            admin_chat_id,
+            t(
+                lang,
+                "broadcast.finished",
+                sent=result.sent,
+                failed=result.failed,
+                blocked=len(result.blocked),
+            ),
         )
 
     context.application.create_task(run(), update=update, name="broadcast")
@@ -136,7 +143,8 @@ def _start_in_background(update: Update, context: BotContext, recipients: Iterab
 ask_message_handler = CallbackQueryHandler(ask_message, pattern(CB.MENU))
 
 handlers = [
-    ConversationHandler(
+    conversation(
+        "broadcast",
         entry_points=[ask_message_handler],
         states={
             State.MESSAGE: [
@@ -157,12 +165,9 @@ handlers = [
             State.USER_IDS: [MessageHandler(ID_LINES, receive_user_ids)],
             State.CHAT_ID: [MessageHandler(ID_LINES, receive_chat_id)],
         },
-        fallbacks=[
+        extra_fallbacks=[
             ask_message_handler,
             CallbackQueryHandler(show_audience, pattern(CB.AUDIENCE)),
-            *fallbacks(),
         ],
-        name="broadcast",
-        persistent=True,
     )
 ]

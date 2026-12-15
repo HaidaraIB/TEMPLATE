@@ -1,9 +1,12 @@
 """End-to-end: real Update JSON through the full Application, fake Telegram transport."""
 
 import asyncio
+import gzip
 import itertools
 import json
+import sqlite3
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -103,11 +106,13 @@ async def test_owner_admin_panel_has_every_section(bot: tuple[App, FakeTelegram]
     await send(app, OWNER_ID, "/admin")
     menu = tg.sent("sendMessage")[-1]
     assert buttons(menu) == [
+        "stats.menu",
         "admins.menu",
         "users.menu",
         "force_join.menu",
         "ban.menu",
         "broadcast.menu",
+        "backup.now",
         "ids.toggle",
     ]
 
@@ -188,6 +193,121 @@ async def test_force_join_gate_blocks_until_joined(bot: tuple[App, FakeTelegram]
 
     await send(app, OWNER_ID, "/start")  # admins are never gated
     assert tg.sent("sendMessage")[-1]["text"] == "Welcome..."
+
+
+async def member_status(app: App, uid: int, old: str, new: str) -> None:
+    def member(status: str) -> dict[str, Any]:
+        return {"status": status, "user": BOT_USER} | (
+            {"until_date": 0} if status == "kicked" else {}
+        )
+
+    update = {
+        "chat": _chat(uid),
+        "from": _user(uid),
+        "date": 0,
+        "old_chat_member": member(old),
+        "new_chat_member": member(new),
+    }
+    await _process(app, {"update_id": next(_update_ids), "my_chat_member": update})
+
+
+async def _user_row(uid: int) -> Any:
+    async with session_scope() as s:
+        return await UserRepository(s).get(uid)
+
+
+async def test_blocking_and_unblocking_is_tracked(bot: tuple[App, FakeTelegram]) -> None:
+    app, tg = bot
+    await send(app, 42, "/start")
+    assert (await _user_row(42)).last_seen_at is not None
+    tg.reset()
+
+    await member_status(app, 42, "member", "kicked")
+    assert (await _user_row(42)).has_blocked_bot
+    assert tg.calls == []  # nothing is sent to someone who just blocked the bot
+
+    await member_status(app, 42, "kicked", "member")
+    assert not (await _user_row(42)).has_blocked_bot
+
+
+async def test_broadcast_marks_users_who_blocked_the_bot(bot: tuple[App, FakeTelegram]) -> None:
+    app, tg = bot
+    for uid in (42, 43):
+        await send(app, uid, "/start")
+    tg.blocked_by.add(43)
+    await click(app, OWNER_ID, "broadcast.menu")
+    await send(app, OWNER_ID, "news")
+    await click(app, OWNER_ID, "broadcast.all_users")
+    for _ in range(50):
+        if any("Broadcast finished" in t for t in tg.texts()):
+            break
+        await asyncio.sleep(0.01)
+
+    assert any("blocked the bot: <b>1</b>" in t for t in tg.texts())
+    assert (await _user_row(43)).has_blocked_bot
+    assert not (await _user_row(42)).has_blocked_bot
+
+
+async def test_stats_screen(bot: tuple[App, FakeTelegram]) -> None:
+    app, tg = bot
+    for uid in (42, 43):
+        await send(app, uid, "/start")
+    await click(app, OWNER_ID, "stats.menu")
+    text = tg.sent("editMessageText")[-1]["text"]
+    assert "Users: <b>3</b>" in text  # owner + 2 users (the click registered the owner)
+    assert "Active (24h / 7d): <b>3</b> / <b>3</b>" in text
+
+    await click(app, 42, "stats.menu")  # plain user: denied
+    assert "permission" in tg.sent("answerCallbackQuery")[-1]["text"]
+
+
+async def test_backup_now_sends_a_restorable_sqlite_copy(
+    bot: tuple[App, FakeTelegram], tmp_path: Path
+) -> None:
+    app, tg = bot
+    await send(app, 42, "/start")
+    await click(app, OWNER_ID, "backup.now")
+
+    (document,) = tg.sent("sendDocument")
+    assert "Database backup" in document["caption"]
+    restored = tmp_path / "restored.db"
+    restored.write_bytes(gzip.decompress(tg.files[-1]))
+    with sqlite3.connect(restored) as conn:
+        assert conn.execute("select count(*) from users").fetchone()[0] == 2
+
+    tg.reset()
+    await click(app, 42, "backup.now")  # only the owner may download all user data
+    assert tg.sent("sendDocument") == []
+
+
+async def test_daily_backup_job_is_scheduled(bot: tuple[App, FakeTelegram]) -> None:
+    app, _ = bot
+    assert app.job_queue is not None
+    await app.start()
+    try:
+        (job,) = app.job_queue.get_jobs_by_name("backup.daily")
+        assert job.next_t is not None and (job.next_t.hour, job.next_t.minute) == (3, 0)
+    finally:
+        await app.stop()
+
+
+async def test_idle_conversation_expires(bot: tuple[App, FakeTelegram]) -> None:
+    app, tg = bot
+    assert app.job_queue is not None
+    await app.start()  # real job queue: timeouts are scheduled jobs
+    try:
+        await send(app, 42, "/start")
+        await click(app, OWNER_ID, "ban.menu")
+        (timeout_job,) = app.job_queue.get_jobs_by_name("_trigger_timeout")
+        await timeout_job.run(app)  # fire now instead of waiting 10 minutes
+        assert "Session expired" in tg.sent("sendMessage")[-1]["text"]
+
+        tg.reset()
+        await send(app, OWNER_ID, "42")  # would have been the ban target
+        assert tg.calls == []
+        assert not (await _user_row(42)).is_banned
+    finally:
+        await app.stop()
 
 
 @pytest.mark.filterwarnings("ignore:A persistent `ConversationHandler`")  # added post-init

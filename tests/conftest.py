@@ -66,4 +66,6 @@ def make_update(
         effective_chat=SimpleNamespace(id=user_id, type=chat_type),
         effective_message=SimpleNamespace(reply_text=AsyncMock()),
         callback_query=query,
+        message=None,
+        my_chat_member=None,
     )

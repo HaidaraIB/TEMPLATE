@@ -1,13 +1,22 @@
+from datetime import timedelta
 from typing import Any
 
-from telegram import BotCommand, BotCommandScopeChat, Update
-from telegram.ext import BaseHandler, CallbackQueryHandler, CommandHandler, ConversationHandler
+from telegram import BotCommand, BotCommandScopeChat, ReplyKeyboardRemove, Update
+from telegram.ext import (
+    BaseHandler,
+    CallbackQueryHandler,
+    CommandHandler,
+    ConversationHandler,
+    TypeHandler,
+)
 
 from bot.core.callbacks import CommonCB, pattern
 from bot.core.context import BotContext
 from bot.core.guards import guard
 from bot.core.menu import admin_home_markup, user_home_markup
 from bot.features.id_finder.keyboards import ids_reply_markup
+
+CONVERSATION_TIMEOUT = timedelta(minutes=10)
 
 
 async def set_chat_commands(update: Update, context: BotContext) -> None:
@@ -68,6 +77,38 @@ admin_home_handler = CallbackQueryHandler(admin_home, pattern(CommonCB.ADMIN_HOM
 def fallbacks() -> list[BaseHandler[Any, Any, Any]]:
     """Exits every conversation: /start, /admin and the "home" buttons."""
     return [start_handler, admin_handler, user_home_handler, admin_home_handler]
+
+
+async def session_expired(update: Update, context: BotContext) -> None:
+    if update.effective_chat is not None:
+        await context.bot.send_message(
+            update.effective_chat.id,
+            context.t("common.session_expired"),
+            reply_markup=ReplyKeyboardRemove(),  # drop any user/chat picker keyboard
+        )
+
+
+def conversation(
+    name: str,
+    *,
+    entry_points: list[BaseHandler[Any, Any, Any]],
+    states: dict[object, list[BaseHandler[Any, Any, Any]]],
+    extra_fallbacks: list[BaseHandler[Any, Any, Any]] | None = None,
+) -> ConversationHandler[Any]:
+    """The only way features build conversations, so they all behave the same:
+    persistent across restarts, exit via /start, /admin or Home, expire when idle.
+    """
+    return ConversationHandler(
+        entry_points=entry_points,
+        states={
+            **states,
+            ConversationHandler.TIMEOUT: [TypeHandler(Update, session_expired)],
+        },
+        fallbacks=[*(extra_fallbacks or []), *fallbacks()],
+        name=name,
+        persistent=True,
+        conversation_timeout=CONVERSATION_TIMEOUT,
+    )
 
 
 handlers = fallbacks()

@@ -1,5 +1,6 @@
 """Typed application settings, loaded from environment variables / `.env`."""
 
+from datetime import time
 from functools import lru_cache
 from pathlib import Path
 
@@ -23,6 +24,10 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///data/bot.db"
     jobs_database_url: str = "sqlite:///data/jobs.sqlite3"
     data_dir: Path = Path("data")
+
+    backup_enabled: bool = True
+    backup_time: time = time(3, 0)  # daily, UTC
+    backup_chat_id: int | None = None  # default: owner
 
     default_language: Language = Language.ARABIC
     log_level: str = "INFO"

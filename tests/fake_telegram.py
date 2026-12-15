@@ -13,6 +13,8 @@ class FakeTelegram(BaseRequest):
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.member_status: dict[int, str] = {}  # chat_id -> status for getChatMember
+        self.blocked_by: set[int] = set()  # chats that answer 403 "bot was blocked"
+        self.files: list[bytes] = []  # uploaded file contents (sendDocument, ...)
         self._ids = itertools.count(1000)
 
     # -- BaseRequest ----------------------------------------------------------
@@ -33,6 +35,11 @@ class FakeTelegram(BaseRequest):
         endpoint = url.rsplit("/", 1)[-1]
         params = request_data.parameters if request_data else {}
         self.calls.append((endpoint, params))
+        if request_data and request_data.contains_files:
+            self.files += [part[1] for part in request_data.multipart_data.values()]
+        if int(params.get("chat_id", 0)) in self.blocked_by:
+            error = {"ok": False, "error_code": 403, "description": "Forbidden: bot was blocked"}
+            return 403, json.dumps(error).encode()
         return 200, json.dumps({"ok": True, "result": self._result(endpoint, params)}).encode()
 
     # -- helpers --------------------------------------------------------------

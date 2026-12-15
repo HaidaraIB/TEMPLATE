@@ -15,6 +15,7 @@ class Permission(StrEnum):
     add a `perm.<value>` key to every locale file.
     """
 
+    VIEW_STATS = "view_stats"
     BAN_USERS = "ban_users"
     BROADCAST = "broadcast"
     MANAGE_FORCE_JOIN = "manage_force_join"

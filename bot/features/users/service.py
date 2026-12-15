@@ -16,6 +16,8 @@ COLUMNS = (  # (header key, width)
     ("users.xlsx_is_admin", 12),
     ("users.xlsx_is_banned", 12),
     ("users.xlsx_created_at", 20),
+    ("users.xlsx_blocked", 12),
+    ("users.xlsx_last_seen", 20),
 )
 
 
@@ -46,6 +48,8 @@ def build_users_workbook(users: Sequence[User], lang: Language) -> bytes:
                 yes if user.is_admin else no,
                 yes if user.is_banned else no,
                 format_datetime(user.created_at),
+                yes if user.has_blocked_bot else no,
+                format_datetime(user.last_seen_at) if user.last_seen_at else t(lang, "common.na"),
             ]
         )
 

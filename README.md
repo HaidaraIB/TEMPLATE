@@ -9,7 +9,11 @@ Out of the box you get:
 - **Broadcast** of any message type (text, media, polls, stickers…) to everyone, users,
   admins, a list of IDs, or a channel/group, with a delivery report and flood control
 - **Force-join**: users must join your channels/groups before they can use the bot
+- **Statistics**: total, new and active users (24h / 7 days), who blocked the bot, who is reachable
+- **Blocked-bot tracking**: users who block the bot are detected and skipped by broadcasts
+- **Daily database backups** sent to you on Telegram, plus a "Backup now" button
 - **Ban / unban**, **Excel export of users**, an **ID finder** for users, bots, groups and channels
+- Idle conversations **expire after 10 minutes** instead of waiting forever
 - **Multi-language UI** (Arabic and English included), with each user's choice saved
 - Persistent conversations (they survive restarts), a job queue, error reports to a Telegram channel
 - SQLite out of the box, PostgreSQL with one env var, migrations applied automatically
@@ -51,6 +55,9 @@ All settings are environment variables (or `.env`), validated at startup by `bot
 | `DEFAULT_LANGUAGE`  |          | `ar`                                 | Language of new users (`ar`, `en`)                 |
 | `DATA_DIR`          |          | `data`                               | Persistence, logs, sessions                        |
 | `LOG_LEVEL`         |          | `INFO`                               |                                                    |
+| `BACKUP_ENABLED`    |          | `true`                               | Daily SQLite backup to Telegram                    |
+| `BACKUP_TIME`       |          | `03:00`                              | Time of the daily backup (UTC)                     |
+| `BACKUP_CHAT_ID`    |          | `OWNER_ID`                           | Where backups are sent                             |
 | `API_ID`/`API_HASH` |          | —                                    | Enables the optional MTProto client (see below)    |
 
 ---
@@ -120,7 +127,7 @@ flowchart LR
 | Menus              | `menu(context, rows, back=CB.MENU, home=Home.ADMIN)` adds Back/Home rows consistently  |
 | Access             | `@guard(...)` on every handler; never `if user_id == ...` checks                        |
 | DB                 | `async with session_scope() as s:` + a repository; commits on success, rolls back + re-raises on error |
-| Conversations      | States are an `IntEnum`; `fallbacks=[..., *fallbacks()]`; `name=` + `persistent=True` |
+| Conversations      | Built with `conversation(name, entry_points=..., states=...)` from `features.home`: persistent, shared exits, 10-minute timeout |
 | `user_data` keys   | `"<feature>.<name>"`, store only plain values (they're pickled)                         |
 
 ---
@@ -133,8 +140,8 @@ flowchart LR
    in `callbacks.py`.
 2. Add your texts to **every** file in `bot/locales/` (the tests fail if one is missing).
 3. Write handlers: decorate with `@guard(...)`, use `context.t()`, use `menu()` for keyboards.
-4. Declare the feature in `__init__.py`: `handlers`, and `user_menu` / `admin_menu` items
-   for a home-screen button.
+4. Declare the feature in `__init__.py`: `handlers`, `user_menu` / `admin_menu` items
+   for a home-screen button, and optionally `setup` to schedule jobs.
 5. Add it to `FEATURES` in `bot/app.py` (before `home`, conversations before plain handlers).
 
 ### Add an admin permission
@@ -157,6 +164,32 @@ alembic revision --autogenerate -m "add orders table"
 ```
 
 Import new model modules in `bot/models/__init__.py` so autogenerate sees them.
+
+### Restore a backup
+
+Backups arrive as `backup_<date>.db.gz` (SQLite only; on PostgreSQL use `pg_dump` or your
+provider's backups). Stop the bot, then:
+
+```bash
+gunzip backup_20260101_030000.db.gz
+cp backup_20260101_030000.db data/bot.db   # with Docker: copy into the botdata volume
+```
+
+### Schedule a job that survives restarts
+
+Jobs live in memory by default (PTB's own jobs can't be stored). For a reminder or any
+job that must survive a restart, use the persistent store and a module-level callback:
+
+```python
+from bot.core.feature import PERSISTENT_JOBSTORE
+
+context.job_queue.run_once(
+    send_reminder, when=3600, chat_id=user_id, job_kwargs={"jobstore": PERSISTENT_JOBSTORE}
+)
+```
+
+Recurring jobs (like the daily backup) don't need it: schedule them in a feature's
+`setup` hook, which runs on every start.
 
 ### Use MTProto (Telethon)
 

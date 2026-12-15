@@ -25,7 +25,7 @@ def test_application_builds_and_wires_features() -> None:
     app = build_application(get_settings())
     assert min(app.handlers) == -100  # user loader runs first
     assert [m.callback_data for m in USER_MENU] == ["settings.menu"]
-    assert len(ADMIN_MENU) == 6
+    assert len(ADMIN_MENU) == 8
     callbacks = [m.callback_data for m in ADMIN_MENU]
     assert len(callbacks) == len(set(callbacks))
 
@@ -43,7 +43,7 @@ async def test_send_copies_counts_failures() -> None:
         copy_message=AsyncMock(side_effect=[None, Forbidden("blocked"), BadRequest("gone"), None])
     )
     result = await send_copies(bot, 1, 99, [10, 11, 12, 13])  # type: ignore[arg-type]
-    assert (result.sent, result.failed) == (2, 2)
+    assert (result.sent, result.failed, result.blocked) == (2, 2, [11])
     bot.copy_message.assert_awaited_with(13, 1, 99)
 
 
@@ -98,4 +98,14 @@ def test_users_workbook() -> None:
     assert ws is not None
     rows = list(ws.iter_rows(values_only=True))
     assert rows[0][0] == "User ID"
-    assert rows[1] == (7, "N/A", "Ann", "العربية 🇸🇦", "Yes", "No", "2026-01-02 00:00:00")
+    assert rows[1] == (
+        7,
+        "N/A",
+        "Ann",
+        "العربية 🇸🇦",
+        "Yes",
+        "No",
+        "2026-01-02 00:00:00",
+        "No",
+        "N/A",
+    )

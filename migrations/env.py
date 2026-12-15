@@ -9,6 +9,7 @@ from sqlalchemy.engine import Connection
 from bot.config import get_settings
 from bot.core.db import init_engine
 from bot.models import Base
+from bot.models.base import UTCDateTime
 
 config = context.config
 # Skip logging setup when run from the bot itself (it already configured logging).
@@ -19,11 +20,19 @@ target_metadata = Base.metadata
 DATABASE_URL = config.attributes.get("database_url") or get_settings().database_url
 
 
+def _render_item(type_: str, obj: object, _: object) -> str | bool:
+    # Migrations must not import app code: write UTCDateTime as its plain DB type.
+    if type_ == "type" and isinstance(obj, UTCDateTime):
+        return "sa.DateTime(timezone=True)"
+    return False
+
+
 def _configure(**kwargs: object) -> None:
     context.configure(
         target_metadata=target_metadata,
         render_as_batch=True,  # SQLite needs batch mode for ALTER TABLE
         compare_type=True,
+        render_item=_render_item,
         **kwargs,  # type: ignore[arg-type]
     )
 

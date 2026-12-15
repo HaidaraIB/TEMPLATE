@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import event
-from sqlalchemy.engine import make_url
+from sqlalchemy.engine import URL, make_url
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -43,6 +43,13 @@ def init_engine(url: str) -> AsyncEngine:
         event.listen(_engine.sync_engine, "connect", _sqlite_pragmas)
     SessionFactory.configure(bind=_engine)
     return _engine
+
+
+def current_url() -> URL:
+    """URL of the engine in use (set by `init_engine`)."""
+    if _engine is None:
+        raise RuntimeError("database engine is not initialised")
+    return _engine.url
 
 
 async def dispose_engine() -> None:

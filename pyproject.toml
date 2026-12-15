@@ -59,5 +59,7 @@ asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 filterwarnings = [
     "ignore:.*CallbackQueryHandler:telegram.warnings.PTBUserWarning",
-    "ignore:Tasks created via:telegram.warnings.PTBUserWarning",  # flow tests don't start the app
+    # flow tests don't start the app / job queue unless they need it
+    "ignore:Tasks created via:telegram.warnings.PTBUserWarning",
+    "ignore:Ignoring `conversation_timeout`:telegram.warnings.PTBUserWarning",
 ]

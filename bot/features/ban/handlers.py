@@ -17,7 +17,7 @@ from bot.core.keyboards import RequestId, pick_user_keyboard
 from bot.core.menu import admin_home_markup
 from bot.features.ban.callbacks import CB
 from bot.features.ban.keyboards import confirm_markup
-from bot.features.home import fallbacks
+from bot.features.home import conversation
 from bot.models import Permission
 from bot.repositories import UserRepository
 
@@ -99,14 +99,13 @@ async def confirm(update: Update, context: BotContext) -> int:
 ask_user_handler = CallbackQueryHandler(ask_user, pattern(CB.MENU))
 
 handlers = [
-    ConversationHandler(
+    conversation(
+        "ban",
         entry_points=[ask_user_handler],
         states={
             State.USER: [MessageHandler(USER_ID_INPUT, receive_user)],
             State.CONFIRM: [CallbackQueryHandler(confirm, pattern(CB.CONFIRM))],
         },
-        fallbacks=[ask_user_handler, *fallbacks()],
-        name="ban",
-        persistent=True,
+        extra_fallbacks=[ask_user_handler],
     )
 ]

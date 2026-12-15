@@ -19,7 +19,7 @@ from bot.core.keyboards import RequestId, menu, pick_user_keyboard
 from bot.core.menu import admin_home_markup
 from bot.features.admins.callbacks import CB
 from bot.features.admins.keyboards import admins_menu_markup, permissions_markup, pick_admin_markup
-from bot.features.home import fallbacks
+from bot.features.home import conversation
 from bot.models import Permission, User
 from bot.repositories import UserRepository
 
@@ -233,7 +233,8 @@ def _permissions_text(context: BotContext, user: User) -> str:
 menu_handler = CallbackQueryHandler(show_menu, pattern(CB.MENU))
 ask_new_admin_handler = CallbackQueryHandler(ask_new_admin, pattern(CB.ADD))
 
-add_admin_conversation = ConversationHandler(
+add_admin_conversation = conversation(
+    "admins.add",
     entry_points=[ask_new_admin_handler],
     states={
         State.NEW_ADMIN_ID: [MessageHandler(USER_ID_INPUT, receive_new_admin)],
@@ -242,9 +243,7 @@ add_admin_conversation = ConversationHandler(
             CallbackQueryHandler(save_new_admin, pattern(CB.ADD_SAVE)),
         ],
     },
-    fallbacks=[ask_new_admin_handler, menu_handler, *fallbacks()],
-    name="admins.add",
-    persistent=True,
+    extra_fallbacks=[ask_new_admin_handler, menu_handler],
 )
 
 handlers = [

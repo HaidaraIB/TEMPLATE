@@ -17,7 +17,7 @@ from bot.core.keyboards import Home, menu
 from bot.core.menu import user_home_markup
 from bot.features._example.callbacks import CB
 from bot.features._example.keyboards import example_menu_markup
-from bot.features.home import fallbacks
+from bot.features.home import conversation
 
 
 class State(IntEnum):
@@ -57,12 +57,11 @@ async def receive_text(update: Update, context: BotContext) -> int:
 menu_handler = CallbackQueryHandler(show_menu, pattern(CB.MENU))
 
 handlers = [
-    ConversationHandler(
+    conversation(
+        "example",
         entry_points=[CallbackQueryHandler(ask_text, pattern(CB.ASK))],
         states={State.TEXT: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_text)]},
-        fallbacks=[menu_handler, *fallbacks()],
-        name="example",
-        persistent=True,
+        extra_fallbacks=[menu_handler],
     ),
     menu_handler,
 ]

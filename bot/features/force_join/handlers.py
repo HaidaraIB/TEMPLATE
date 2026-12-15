@@ -30,7 +30,7 @@ from bot.features.force_join.keyboards import (
     remove_markup,
     settings_markup,
 )
-from bot.features.home import fallbacks
+from bot.features.home import conversation
 from bot.models import Permission
 from bot.repositories import ForceJoinChatRepository
 
@@ -50,6 +50,8 @@ async def gate(update: Update, context: BotContext) -> None:
     chat, user = update.effective_chat, context.db_user
     if chat is None or chat.type != ChatType.PRIVATE or user is None or context.is_admin:
         return
+    if update.message is None and update.callback_query is None:
+        return  # only user actions are gated (not edits, member updates, ...)
     if update.callback_query and update.callback_query.data == CB.VERIFY:
         return
     if user.user_id in service.verified:
@@ -217,15 +219,14 @@ menu_handler = CallbackQueryHandler(show_menu, pattern(CB.MENU))
 gates = [TypeHandler(Update, gate)]
 
 handlers = [
-    ConversationHandler(
+    conversation(
+        "force_join.add",
         entry_points=[CallbackQueryHandler(ask_chat, pattern(CB.ADD))],
         states={
             State.CHAT_ID: [MessageHandler(CHAT_ID_INPUT, receive_chat)],
             State.CHAT_LINK: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_link)],
         },
-        fallbacks=[menu_handler, *fallbacks()],
-        name="force_join.add",
-        persistent=True,
+        extra_fallbacks=[menu_handler],
     ),
     menu_handler,
     CallbackQueryHandler(verify, pattern(CB.VERIFY)),

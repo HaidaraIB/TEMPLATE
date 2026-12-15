@@ -21,11 +21,22 @@ from bot.core import mtproto
 from bot.core.context import BotContext
 from bot.core.db import dispose_engine, init_engine
 from bot.core.errors import error_handler
-from bot.core.feature import Feature
+from bot.core.feature import PERSISTENT_JOBSTORE, Feature
 from bot.core.i18n import t
 from bot.core.menu import ADMIN_MENU, USER_MENU
 from bot.core.middleware import FIRST_GATE_GROUP, USER_LOADER_GROUP, user_loader
-from bot.features import admins, ban, broadcast, force_join, home, id_finder, user_settings, users
+from bot.features import (
+    admins,
+    backup,
+    ban,
+    broadcast,
+    force_join,
+    home,
+    id_finder,
+    stats,
+    user_settings,
+    users,
+)
 
 log = logging.getLogger(__name__)
 
@@ -36,11 +47,13 @@ log = logging.getLogger(__name__)
 # - menu buttons appear in this order.
 FEATURES: list[Feature] = [
     user_settings.feature,
+    stats.feature,
     admins.feature,
     users.feature,
     force_join.feature,
     ban.feature,
     broadcast.feature,
+    backup.feature,
     id_finder.feature,
     home.feature,
 ]
@@ -59,6 +72,8 @@ def register(app: App, features: list[Feature]) -> None:
             gate_group += 1
         USER_MENU.extend(feature.user_menu)
         ADMIN_MENU.extend(feature.admin_menu)
+        if feature.setup is not None:
+            feature.setup(app)
 
 
 def build_application(settings: Settings, request: BaseRequest | None = None) -> App:
@@ -92,8 +107,13 @@ def build_application(settings: Settings, request: BaseRequest | None = None) ->
         builder = builder.request(request).get_updates_request(request)
     app: App = builder.build()
     if app.job_queue is not None:
+        # Opt-in store for jobs that must survive restarts:
+        #   job_queue.run_once(cb, when, job_kwargs={"jobstore": PERSISTENT_JOBSTORE})
+        # The default store stays in-memory: PTB's own jobs (conversation timeouts)
+        # can't be pickled.
         app.job_queue.scheduler.add_jobstore(
-            PTBSQLAlchemyJobStore(application=app, url=settings.jobs_database_url)
+            PTBSQLAlchemyJobStore(application=app, url=settings.jobs_database_url),
+            alias=PERSISTENT_JOBSTORE,
         )
 
     app.add_handler(user_loader, group=USER_LOADER_GROUP)

@@ -42,4 +42,6 @@ def test_every_literal_key_used_in_code_exists() -> None:
 
 
 def test_formatting() -> None:
-    assert "Delivered: <b>3</b>" in t(Language.ENGLISH, "broadcast.finished", sent=3, failed=0)
+    assert "Delivered: <b>3</b>" in t(
+        Language.ENGLISH, "broadcast.finished", sent=3, failed=1, blocked=1
+    )
