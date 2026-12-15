@@ -14,7 +14,7 @@ services:
         required: false
 
   db:
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     profiles: ["postgres"]
     environment:
       POSTGRES_USER: bot
