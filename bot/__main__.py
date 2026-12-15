@@ -1,5 +1,6 @@
 """Entry point: `python -m bot`. Applies DB migrations, then starts polling."""
 
+import asyncio
 from pathlib import Path
 
 from alembic import command
@@ -19,6 +20,8 @@ def run_migrations(database_url: str) -> None:
     config.attributes["configure_logger"] = False
     config.attributes["database_url"] = database_url
     command.upgrade(config, "head")
+    # migrations/env.py uses asyncio.run(), which leaves no current loop; run_polling needs one.
+    asyncio.set_event_loop(asyncio.new_event_loop())
 
 
 def main() -> None:

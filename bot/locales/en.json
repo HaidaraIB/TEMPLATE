@@ -1,7 +1,6 @@
 {
   "cmd.start": "Start the bot",
   "cmd.admin": "Admin panel",
-
   "common.home": "Home page 🔝",
   "common.continue_with_admin": "To continue press /admin",
   "common.operation_success": "Operation completed successfully ✅",
@@ -12,26 +11,21 @@
   "common.na": "N/A",
   "common.yes": "Yes",
   "common.no": "No",
-
   "btn.back": "Back 🔙",
   "btn.home": "Back to home page 🔙",
   "btn.confirm": "Confirm ✅",
   "btn.skip": "Skip ⬅️",
   "btn.save": "Save ✅",
-
   "home.user_welcome": "Welcome...",
   "home.admin_welcome": "Welcome...",
   "home.currently_admin": "You're currently an Admin 🕹",
-
   "lang.ar": "العربية 🇸🇦",
   "lang.en": "English 🇺🇸",
-
   "settings.btn": "Settings ⚙️",
   "settings.title": "Settings ⚙️",
   "settings.btn_language": "Language 🌐",
   "settings.choose_language": "Choose a language 🌐",
   "settings.language_changed": "Language changed ✅",
-
   "force_join.prompt_one": "You have to join the bot's chat in order to be able to use it\n\n<b>Join First 👇</b>\nAnd then press <b>Verify ✅</b>",
   "force_join.prompt_many": "You have to join the bot's chats in order to be able to use it\n\n<b>Join all chats 👇</b>\nAnd then press <b>Verify ✅</b>",
   "force_join.join_first": "Join the chat first ❗️",
@@ -54,7 +48,6 @@
   "force_join.empty": "No force join chats currently ❗️",
   "force_join.list_title": "Force Join Chats List:",
   "force_join.chat_card": "Chat ID: <code>{chat_id}</code>\nChat Link: {link}\nChat Title: <b>{title}</b>",
-
   "admins.btn_menu": "Admin Settings 🎛",
   "admins.title": "Admin Settings 🪄",
   "admins.btn_add": "Add Admin ➕",
@@ -76,13 +69,11 @@
   "admins.permission_granted": "Permission granted ✅",
   "admins.permission_revoked": "Permission revoked ✅",
   "admins.cannot_edit_owner": "You cannot edit the bot owner's permissions ❗️",
-
   "perm.ban_users": "Ban/Unban Users",
   "perm.broadcast": "Broadcast Messages",
   "perm.manage_force_join": "Manage Force Join Chats",
   "perm.view_ids": "View User/Chat IDs",
   "perm.manage_users": "Manage Users",
-
   "ban.btn_menu": "Ban/Unban 🔓🔒",
   "ban.btn_select_user": "Select User Account",
   "ban.instruction": "Choose the user account you want to ban by clicking the button below\n\nYou can also send the ID in a message\n\nOr cancel the operation by pressing /admin.",
@@ -92,7 +83,6 @@
   "ban.action_ban": "banned",
   "ban.action_unban": "unbanned",
   "ban.cannot_ban_owner": "You cannot ban the bot owner ❗️",
-
   "users.btn_menu": "Manage Users 👥",
   "users.title": "Manage Users 👥",
   "users.btn_export": "Export Users to Excel 📊",
@@ -105,7 +95,6 @@
   "users.xlsx_is_admin": "Is Admin",
   "users.xlsx_is_banned": "Is Banned",
   "users.xlsx_created_at": "Created At",
-
   "ids.btn_menu": "Hide/Show ID Keyboard🪄",
   "ids.hidden": "Hidden ✅",
   "ids.shown": "Shown ✅",
@@ -113,7 +102,6 @@
   "ids.btn_channel": "Channel 📢",
   "ids.btn_group": "Group 👥",
   "ids.btn_bot": "Bot 🤖",
-
   "broadcast.btn_menu": "Broadcast Message 👥",
   "broadcast.send_message": "Send the message",
   "broadcast.choose_audience": "Who do you want to send the message to:",
@@ -127,5 +115,10 @@
   "broadcast.started": "The bot is sending messages now, you can continue using it normally",
   "broadcast.finished": "Broadcast finished ✅\nDelivered: <b>{sent}</b>\nFailed: <b>{failed}</b>",
   "broadcast.bot_must_be_member": "The bot must be a member of this channel/group to be able to post in it",
-  "broadcast.published": "Message published in {chat_title} successfully ✅"
+  "broadcast.published": "Message published in {chat_title} successfully ✅",
+  "example.btn_menu": "Example 🧩",
+  "example.title": "Example feature 🧩",
+  "example.btn_ask": "Send me a text ✍️",
+  "example.ask": "Send any text:",
+  "example.done": "You sent: <b>{text}</b> ✅"
 }

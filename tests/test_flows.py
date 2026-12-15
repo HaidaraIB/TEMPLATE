@@ -190,6 +190,19 @@ async def test_force_join_gate_blocks_until_joined(bot: tuple[App, FakeTelegram]
     assert tg.sent("sendMessage")[-1]["text"] == "Welcome..."
 
 
+@pytest.mark.filterwarnings("ignore:A persistent `ConversationHandler`")  # added post-init
+async def test_example_scaffold_works_when_registered(bot: tuple[App, FakeTelegram]) -> None:
+    from bot.features import _example
+
+    app, tg = bot
+    app.add_handlers(list(_example.feature.handlers))
+    await send(app, 42, "/start")
+    await click(app, 42, "example.menu")
+    await click(app, 42, "example.ask")
+    await send(app, 42, "hi <there>")
+    assert tg.sent("sendMessage")[-1]["text"] == "You sent: <b>hi &lt;there&gt;</b> ✅"
+
+
 async def test_change_language(bot: tuple[App, FakeTelegram]) -> None:
     app, tg = bot
     await send(app, 42, "/start")

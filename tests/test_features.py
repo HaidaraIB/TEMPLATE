@@ -1,5 +1,7 @@
+import asyncio
 from datetime import UTC, datetime
 from io import BytesIO
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -26,6 +28,14 @@ def test_application_builds_and_wires_features() -> None:
     assert len(ADMIN_MENU) == 6
     callbacks = [m.callback_data for m in ADMIN_MENU]
     assert len(callbacks) == len(set(callbacks))
+
+
+def test_run_migrations_leaves_a_usable_event_loop(tmp_path: Path) -> None:
+    from bot.__main__ import run_migrations
+
+    run_migrations(f"sqlite+aiosqlite:///{(tmp_path / 'm.db').as_posix()}")
+    loop = asyncio.get_event_loop()  # what Application.run_polling() calls
+    assert not loop.is_closed()
 
 
 async def test_send_copies_counts_failures() -> None:

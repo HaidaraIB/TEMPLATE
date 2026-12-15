@@ -1,7 +1,6 @@
 {
   "cmd.start": "بدء البوت",
   "cmd.admin": "لوحة الآدمن",
-
   "common.home": "القائمة الرئيسية 🔝",
   "common.continue_with_admin": "للمتابعة اضغط /admin",
   "common.operation_success": "تمت العملية بنجاح ✅",
@@ -12,26 +11,21 @@
   "common.na": "غير متوفر",
   "common.yes": "نعم",
   "common.no": "لا",
-
   "btn.back": "الرجوع 🔙",
   "btn.home": "العودة إلى القائمة الرئيسية 🔙",
   "btn.confirm": "تأكيد ✅",
   "btn.skip": "تخطي ⬅️",
   "btn.save": "حفظ ✅",
-
   "home.user_welcome": "أهلاً بك...",
   "home.admin_welcome": "أهلاً بك...",
   "home.currently_admin": "تعمل الآن كآدمن 🕹",
-
   "lang.ar": "العربية 🇸🇦",
   "lang.en": "English 🇺🇸",
-
   "settings.btn": "الإعدادات ⚙️",
   "settings.title": "الإعدادات ⚙️",
   "settings.btn_language": "اللغة 🌐",
   "settings.choose_language": "اختر اللغة 🌐",
   "settings.language_changed": "تم تغيير اللغة بنجاح ✅",
-
   "force_join.prompt_one": "لبدء استخدام البوت يجب عليك الانضمام الى محادثة البوت أولاً\n\n<b>اشترك أولاً 👇</b>\nثم اضغط <b>تحقق ✅</b>",
   "force_join.prompt_many": "لبدء استخدام البوت يجب عليك الانضمام الى محادثات البوت أولاً\n\n<b>اشترك في جميع المحادثات 👇</b>\nثم اضغط <b>تحقق ✅</b>",
   "force_join.join_first": "قم بالاشتراك بالمحادثة أولاً ❗️",
@@ -54,7 +48,6 @@
   "force_join.empty": "لا توجد محادثات إجبار على الانضمام حالياً ❗️",
   "force_join.list_title": "قائمة محادثات الإجبار على الانضمام:",
   "force_join.chat_card": "آيدي المحادثة: <code>{chat_id}</code>\nالرابط: {link}\nالعنوان: <b>{title}</b>",
-
   "admins.btn_menu": "إعدادات الآدمن 🎛",
   "admins.title": "إعدادات الآدمن 🪄",
   "admins.btn_add": "إضافة آدمن ➕",
@@ -76,13 +69,11 @@
   "admins.permission_granted": "تم منح الصلاحية ✅",
   "admins.permission_revoked": "تم سحب الصلاحية ✅",
   "admins.cannot_edit_owner": "لا يمكنك تعديل صلاحيات مالك البوت ❗️",
-
   "perm.ban_users": "حظر/فك حظر المستخدمين",
   "perm.broadcast": "إرسال رسائل جماعية",
   "perm.manage_force_join": "إدارة محادثات الإجبار على الانضمام",
   "perm.view_ids": "عرض معرفات المستخدمين/المحادثات",
   "perm.manage_users": "إدارة المستخدمين",
-
   "ban.btn_menu": "حظر/فك حظر 🔓🔒",
   "ban.btn_select_user": "اختيار حساب مستخدم",
   "ban.instruction": "اختر حساب المستخدم الذي تريد حظره بالضغط على الزر أدناه\n\nيمكنك إرسال الid برسالة أيضاً\n\nأو إلغاء العملية بالضغط على /admin.",
@@ -92,7 +83,6 @@
   "ban.action_ban": "حظر",
   "ban.action_unban": "فك حظر",
   "ban.cannot_ban_owner": "لا يمكنك حظر مالك البوت ❗️",
-
   "users.btn_menu": "إدارة المستخدمين 👥",
   "users.title": "إدارة المستخدمين 👥",
   "users.btn_export": "تصدير المستخدمين إلى Excel 📊",
@@ -105,7 +95,6 @@
   "users.xlsx_is_admin": "آدمن",
   "users.xlsx_is_banned": "محظور",
   "users.xlsx_created_at": "تاريخ الإنشاء",
-
   "ids.btn_menu": "إخفاء/إظهار كيبورد معرفة الآيديات🪄",
   "ids.hidden": "تم الإخفاء ✅",
   "ids.shown": "تم الإظهار ✅",
@@ -113,7 +102,6 @@
   "ids.btn_channel": "قناة 📢",
   "ids.btn_group": "مجموعة 👥",
   "ids.btn_bot": "بوت 🤖",
-
   "broadcast.btn_menu": "رسالة جماعية 👥",
   "broadcast.send_message": "أرسل الرسالة",
   "broadcast.choose_audience": "هل تريد إرسال الرسالة إلى:",
@@ -127,5 +115,10 @@
   "broadcast.started": "يقوم البوت بإرسال الرسائل الآن، يمكنك متابعة استخدامه بشكل طبيعي",
   "broadcast.finished": "انتهى الإرسال الجماعي ✅\nتم التسليم: <b>{sent}</b>\nفشل: <b>{failed}</b>",
   "broadcast.bot_must_be_member": "يجب أن يكون البوت مشتركاً في هذه القناة/المجموعة حتى يتمكن من النشر فيها",
-  "broadcast.published": "تم نشر الرسالة في {chat_title} بنجاح ✅"
+  "broadcast.published": "تم نشر الرسالة في {chat_title} بنجاح ✅",
+  "example.btn_menu": "مثال 🧩",
+  "example.title": "ميزة تجريبية 🧩",
+  "example.btn_ask": "أرسل لي نصاً ✍️",
+  "example.ask": "أرسل أي نص:",
+  "example.done": "أرسلت: <b>{text}</b> ✅"
 }

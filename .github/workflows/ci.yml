@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          pip install -e ".[postgres]"
+          pip install pytest pytest-asyncio ruff mypy
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Type-check
+        run: mypy
+      - name: Test
+        run: pytest -q
+      - name: Migrations match models
+        env:
+          BOT_TOKEN: "0:ci"
+          OWNER_ID: "1"
+          DATABASE_URL: sqlite+aiosqlite:///ci.db
+        run: |
+          alembic upgrade head
+          alembic check

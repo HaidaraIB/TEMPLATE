@@ -1,1 +1,5 @@
-Generic single-database configuration.
+Alembic migrations. The DB URL comes from DATABASE_URL (bot/config.py), and
+`python -m bot` applies pending migrations on startup.
+
+New migration:  alembic revision --autogenerate -m "describe change"
+Apply manually: alembic upgrade head
