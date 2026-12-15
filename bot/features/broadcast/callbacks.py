@@ -9,3 +9,4 @@ class CB(StrEnum):
     ALL_ADMINS = "broadcast.all_admins"
     SPECIFIC_USERS = "broadcast.specific_users"
     CHANNEL_OR_GROUP = "broadcast.channel_or_group"
+    CANCEL = "broadcast.cancel"  # + ":<broadcast id>"

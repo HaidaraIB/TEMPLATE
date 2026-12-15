@@ -25,6 +25,7 @@ from bot.core.feature import PERSISTENT_JOBSTORE, Feature
 from bot.core.i18n import t
 from bot.core.menu import ADMIN_MENU, USER_MENU
 from bot.core.middleware import FIRST_GATE_GROUP, USER_LOADER_GROUP, user_loader
+from bot.core.throttle import THROTTLE_GROUP, make_throttle
 from bot.features import (
     admins,
     backup,
@@ -33,6 +34,7 @@ from bot.features import (
     force_join,
     home,
     id_finder,
+    maintenance,
     stats,
     user_settings,
     users,
@@ -54,6 +56,7 @@ FEATURES: list[Feature] = [
     ban.feature,
     broadcast.feature,
     backup.feature,
+    maintenance.feature,
     id_finder.feature,
     home.feature,
 ]
@@ -116,6 +119,8 @@ def build_application(settings: Settings, request: BaseRequest | None = None) ->
             alias=PERSISTENT_JOBSTORE,
         )
 
+    if (throttle := make_throttle(settings)) is not None:
+        app.add_handler(throttle, group=THROTTLE_GROUP)
     app.add_handler(user_loader, group=USER_LOADER_GROUP)
     register(app, FEATURES)
     app.add_error_handler(error_handler)

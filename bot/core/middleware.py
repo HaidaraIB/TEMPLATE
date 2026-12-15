@@ -4,6 +4,7 @@
 - records activity (`last_seen_at`) and whether the user blocked the bot
 - puts the DB user on `context.db_user`
 - silently drops updates from banned users
+- in maintenance mode, stops non-admins (with a short notice)
 """
 
 from telegram import Update
@@ -11,6 +12,7 @@ from telegram.constants import ChatMemberStatus, ChatType
 from telegram.ext import ApplicationHandlerStop, TypeHandler
 
 from bot.config import get_settings
+from bot.core import maintenance
 from bot.core.context import BotContext
 from bot.core.db import session_scope
 from bot.models import User
@@ -55,6 +57,9 @@ async def load_user(update: Update, context: BotContext) -> None:
     if member_change is not None:
         raise ApplicationHandlerStop  # bookkeeping only; nothing else should react
     if user is not None and user.is_banned and not context.is_owner:
+        raise ApplicationHandlerStop
+    if maintenance.is_enabled(context.bot_data) and not context.is_admin:
+        await maintenance.notify(update, context)
         raise ApplicationHandlerStop
 
 

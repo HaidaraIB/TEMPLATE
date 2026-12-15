@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     backup_time: time = time(3, 0)  # daily, UTC
     backup_chat_id: int | None = None  # default: owner
 
+    throttle_rate: float = 1.0  # actions/second per user; <= 0 disables flood protection
+    throttle_burst: int = 20  # actions allowed at once before throttling kicks in
+
     default_language: Language = Language.ARABIC
     log_level: str = "INFO"
 

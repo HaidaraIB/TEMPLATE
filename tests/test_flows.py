@@ -1,6 +1,5 @@
 """End-to-end: real Update JSON through the full Application, fake Telegram transport."""
 
-import asyncio
 import gzip
 import itertools
 import json
@@ -15,6 +14,7 @@ from telegram import Update
 from bot.app import App, build_application
 from bot.config import get_settings
 from bot.core.db import session_scope
+from bot.features.broadcast.service import process_queue
 from bot.features.force_join import service as force_join_service
 from bot.models import Permission
 from bot.repositories import ForceJoinChatRepository, UserRepository
@@ -26,9 +26,9 @@ _update_ids = itertools.count(1)
 
 
 @pytest.fixture
-async def bot() -> AsyncIterator[tuple[App, FakeTelegram]]:
+async def bot(tmp_path: Path) -> AsyncIterator[tuple[App, FakeTelegram]]:
     fake = FakeTelegram()
-    app = build_application(get_settings(), request=fake)
+    app = build_app(fake, tmp_path)
     errors: list[BaseException] = []
 
     async def record(_: object, context: Any) -> None:
@@ -41,6 +41,12 @@ async def bot() -> AsyncIterator[tuple[App, FakeTelegram]]:
     yield app, fake
     await app.shutdown()
     assert errors == [], "a handler raised"
+
+
+def build_app(fake: FakeTelegram, data_dir: Path) -> App:
+    # Own data dir per test: persisted conversations / bot_data must not leak between tests.
+    settings = get_settings().model_copy(update={"data_dir": data_dir})
+    return build_application(settings, request=fake)
 
 
 def _user(uid: int) -> dict[str, Any]:
@@ -113,6 +119,7 @@ async def test_owner_admin_panel_has_every_section(bot: tuple[App, FakeTelegram]
         "ban.menu",
         "broadcast.menu",
         "backup.now",
+        "maintenance.menu",
         "ids.toggle",
     ]
 
@@ -163,14 +170,14 @@ async def test_broadcast_to_everyone_reports_result(bot: tuple[App, FakeTelegram
     await click(app, OWNER_ID, "broadcast.menu")
     await send(app, OWNER_ID, "hello all")
     await click(app, OWNER_ID, "broadcast.everyone")
-    for _ in range(20):  # sending runs as a background task
-        if any("Broadcast finished" in t for t in tg.texts()):
-            break
-        await asyncio.sleep(0.01)
+    assert "Broadcast #1</b> in progress" in tg.sent("sendMessage")[-1]["text"]
+    await process_queue(app.bot)  # what the repeating queue job does
 
     targets = sorted(int(p["chat_id"]) for p in tg.sent("copyMessage"))
     assert targets == [OWNER_ID, 42, 43]
-    assert any("Delivered: <b>3</b>" in t for t in tg.texts())
+    report = tg.sent("sendMessage")[-1]["text"]
+    assert "Broadcast #1 finished" in report
+    assert "Delivered: <b>3</b> / <b>3</b>" in report
 
 
 async def test_force_join_gate_blocks_until_joined(bot: tuple[App, FakeTelegram]) -> None:
@@ -238,14 +245,104 @@ async def test_broadcast_marks_users_who_blocked_the_bot(bot: tuple[App, FakeTel
     await click(app, OWNER_ID, "broadcast.menu")
     await send(app, OWNER_ID, "news")
     await click(app, OWNER_ID, "broadcast.all_users")
-    for _ in range(50):
-        if any("Broadcast finished" in t for t in tg.texts()):
-            break
-        await asyncio.sleep(0.01)
+    await process_queue(app.bot)
 
-    assert any("blocked the bot: <b>1</b>" in t for t in tg.texts())
+    assert "blocked the bot: <b>1</b>" in tg.sent("sendMessage")[-1]["text"]
     assert (await _user_row(43)).has_blocked_bot
     assert not (await _user_row(42)).has_blocked_bot
+
+
+async def _queue_broadcast(app: App, recipients: tuple[int, ...]) -> None:
+    for uid in recipients:
+        await send(app, uid, "/start")
+    await click(app, OWNER_ID, "broadcast.menu")
+    await send(app, OWNER_ID, "news")
+    await click(app, OWNER_ID, "broadcast.all_users")
+
+
+async def test_broadcast_resumes_after_restart_without_duplicates(
+    bot: tuple[App, FakeTelegram], tmp_path: Path
+) -> None:
+    app, tg = bot
+    await _queue_broadcast(app, (41, 42, 43, 44, 45))
+    await process_queue(app.bot, max_messages=2)  # "crash" after two deliveries
+    first_run = [int(p["chat_id"]) for p in tg.sent("copyMessage")]
+    assert len(first_run) == 2
+
+    tg2 = FakeTelegram()  # a fresh process: new Application, same database
+    app2 = build_app(tg2, tmp_path / "restarted")
+    await app2.initialize()
+    try:
+        await process_queue(app2.bot)
+    finally:
+        await app2.shutdown()
+    second_run = [int(p["chat_id"]) for p in tg2.sent("copyMessage")]
+    assert sorted(first_run + second_run) == [41, 42, 43, 44, 45]  # each exactly once
+    assert "Delivered: <b>5</b> / <b>5</b>" in tg2.sent("sendMessage")[-1]["text"]
+
+
+async def test_broadcast_can_be_cancelled(bot: tuple[App, FakeTelegram]) -> None:
+    app, tg = bot
+    await _queue_broadcast(app, (41, 42, 43))
+    await process_queue(app.bot, max_messages=1)
+    await click(app, OWNER_ID, "broadcast.cancel:1")
+    assert tg.sent("answerCallbackQuery")[-1]["text"] == "Broadcast cancelled ✖️"
+    assert "Broadcast #1 cancelled" in tg.sent("editMessageText")[-1]["text"]
+
+    await process_queue(app.bot)
+    assert len(tg.sent("copyMessage")) == 1  # nothing sent after cancelling
+    await click(app, OWNER_ID, "broadcast.cancel:1")
+    assert "already finished" in tg.sent("answerCallbackQuery")[-1]["text"]
+
+
+async def test_broadcast_queue_job_runs_on_start(bot: tuple[App, FakeTelegram]) -> None:
+    app, _ = bot
+    assert app.job_queue is not None
+    await app.start()
+    try:
+        assert len(app.job_queue.get_jobs_by_name("broadcast.queue")) == 1
+    finally:
+        await app.stop()
+
+
+async def test_flood_protection(bot: tuple[App, FakeTelegram]) -> None:
+    app, tg = bot
+    burst = get_settings().throttle_burst
+    for _ in range(burst + 5):
+        await send(app, 42, "/start")
+    texts = [p["text"] for p in tg.sent("sendMessage")]
+    assert texts.count("Welcome...") == burst
+    assert sum("too fast" in text for text in texts) == 1  # warned once, then silence
+
+    tg.reset()
+    for _ in range(burst + 5):  # the owner is never throttled
+        await send(app, OWNER_ID, "/start")
+    assert len(tg.sent("sendMessage")) == burst + 5
+
+
+async def test_maintenance_mode(bot: tuple[App, FakeTelegram]) -> None:
+    app, tg = bot
+    await click(app, OWNER_ID, "maintenance.toggle")
+    assert "Status: <b>ON 🔴</b>" in tg.sent("editMessageText")[-1]["text"]
+
+    tg.reset()
+    await send(app, 42, "/start")
+    await send(app, 42, "/start")
+    assert [p["text"] for p in tg.sent("sendMessage")] == [
+        "🛠 The bot is under maintenance. Please try again later."  # once per minute
+    ]
+    await click(app, 42, "settings.menu")
+    assert "maintenance" in tg.sent("answerCallbackQuery")[-1]["text"]
+
+    tg.reset()
+    await send(app, OWNER_ID, "/start")  # admins keep working
+    assert tg.sent("sendMessage")[-1]["text"] == "Welcome..."
+
+    await click(app, 42, "maintenance.toggle")  # users can't switch it off
+    await click(app, OWNER_ID, "maintenance.toggle")
+    tg.reset()
+    await send(app, 42, "/start")
+    assert tg.sent("sendMessage")[-1]["text"] == "Welcome..."
 
 
 async def test_stats_screen(bot: tuple[App, FakeTelegram]) -> None:

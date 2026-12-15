@@ -1,8 +1,18 @@
 from telegram import InlineKeyboardMarkup
 
+from bot.core.callbacks import with_arg
 from bot.core.context import BotContext
+from bot.core.i18n import t
 from bot.core.keyboards import button, menu
 from bot.features.broadcast.callbacks import CB
+from bot.models import Language
+
+
+def progress_markup(lang: Language, broadcast_id: int) -> InlineKeyboardMarkup:
+    # Takes `lang`, not a context: the queue job renders it without an update.
+    return InlineKeyboardMarkup(
+        [[button(t(lang, "broadcast.btn_cancel"), with_arg(CB.CANCEL, broadcast_id))]]
+    )
 
 
 def audience_markup(context: BotContext) -> InlineKeyboardMarkup:

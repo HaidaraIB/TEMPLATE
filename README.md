@@ -7,13 +7,16 @@ Out of the box you get:
 
 - **Admin panel** with an owner and admins who hold **granular permissions**
 - **Broadcast** of any message type (text, media, polls, stickers…) to everyone, users,
-  admins, a list of IDs, or a channel/group, with a delivery report and flood control
+  admins, a list of IDs, or a channel/group. Broadcasts are queued in the database: live
+  progress, a Cancel button, and they **resume after a restart** without sending twice
 - **Force-join**: users must join your channels/groups before they can use the bot
 - **Statistics**: total, new and active users (24h / 7 days), who blocked the bot, who is reachable
 - **Blocked-bot tracking**: users who block the bot are detected and skipped by broadcasts
 - **Daily database backups** sent to you on Telegram, plus a "Backup now" button
 - **Ban / unban**, **Excel export of users**, an **ID finder** for users, bots, groups and channels
 - Idle conversations **expire after 10 minutes** instead of waiting forever
+- **Flood protection**: per-user rate limit, checked before any database work
+- **Maintenance mode**: one switch for the owner; users get a short notice, admins keep working
 - **Multi-language UI** (Arabic and English included), with each user's choice saved
 - Persistent conversations (they survive restarts), a job queue, error reports to a Telegram channel
 - SQLite out of the box, PostgreSQL with one env var, migrations applied automatically
@@ -58,6 +61,8 @@ All settings are environment variables (or `.env`), validated at startup by `bot
 | `BACKUP_ENABLED`    |          | `true`                               | Daily SQLite backup to Telegram                    |
 | `BACKUP_TIME`       |          | `03:00`                              | Time of the daily backup (UTC)                     |
 | `BACKUP_CHAT_ID`    |          | `OWNER_ID`                           | Where backups are sent                             |
+| `THROTTLE_RATE`     |          | `1.0`                                | Actions per second per user (`0` disables)         |
+| `THROTTLE_BURST`    |          | `20`                                 | Actions allowed at once before throttling          |
 | `API_ID`/`API_HASH` |          | —                                    | Enables the optional MTProto client (see below)    |
 
 ---
@@ -98,8 +103,11 @@ tests/                 unit + end-to-end tests (fake Telegram transport)
 
 ```mermaid
 flowchart LR
-    U[Update] --> L["user loader<br/>(group -100)"]
+    U[Update] --> T["flood protection<br/>(group -101)"]
+    T -->|too fast| W[slow-down notice]
+    T --> L["user loader<br/>(group -100)"]
     L -->|banned| X[dropped]
+    L -->|maintenance| M[notice]
     L --> G["feature gates<br/>(e.g. force-join, group -99)"]
     G -->|not joined| P[join prompt]
     G --> H["feature handlers<br/>(group 0, FEATURES order)"]
@@ -107,9 +115,11 @@ flowchart LR
     GU --> S[service] --> R[repository] --> DB[(database)]
 ```
 
+0. **Flood protection** (`core/throttle.py`) drops updates from users above the rate limit,
+   before any database work.
 1. **User loader** (`core/middleware.py`) registers new users (private chats only), refreshes
    their name and username, and puts the DB row on `context.db_user` with permissions eager-loaded.
-   It drops banned users silently.
+   It drops banned users silently and, in maintenance mode, stops non-admins with a notice.
 2. **Gates** are checks that features contribute and that run before any handler. Force-join
    is one.
 3. **Handlers** are guarded by `@guard`, which reads the already-loaded context (no DB call),

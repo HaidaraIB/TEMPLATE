@@ -3,21 +3,27 @@
 from collections.abc import Iterable
 from enum import IntEnum, auto
 from html import escape
+from typing import Any
 
 from telegram import Update
 from telegram.error import TelegramError
-from telegram.ext import CallbackQueryHandler, ConversationHandler, MessageHandler, filters
+from telegram.ext import (
+    Application,
+    CallbackQueryHandler,
+    ConversationHandler,
+    MessageHandler,
+    filters,
+)
 
-from bot.core.callbacks import pattern
+from bot.core.callbacks import arg_pattern, get_arg, pattern
 from bot.core.context import BotContext
 from bot.core.db import session_scope
 from bot.core.guards import guard
-from bot.core.i18n import t
 from bot.core.keyboards import menu
 from bot.core.menu import admin_home_markup
+from bot.features.broadcast import service
 from bot.features.broadcast.callbacks import CB
 from bot.features.broadcast.keyboards import audience_markup
-from bot.features.broadcast.service import broadcast
 from bot.features.home import conversation
 from bot.models import Permission
 from bot.repositories import UserRepository
@@ -82,7 +88,7 @@ async def choose_audience(update: Update, context: BotContext) -> State | int:
         recipients = await UserRepository(session).active_ids(
             admins=AUDIENCE_ADMINS_FILTER[CB(query.data)]
         )
-    _start_in_background(update, context, recipients)
+    await _enqueue(update, context, recipients)
     await query.edit_message_text(
         context.t("broadcast.started"), reply_markup=admin_home_markup(context)
     )
@@ -93,7 +99,7 @@ async def choose_audience(update: Update, context: BotContext) -> State | int:
 async def receive_user_ids(update: Update, context: BotContext) -> int:
     message = update.effective_message
     assert message is not None and message.text is not None
-    _start_in_background(update, context, {int(line) for line in message.text.split()})
+    await _enqueue(update, context, [int(line) for line in message.text.split()])
     await message.reply_text(
         context.t("broadcast.started"), reply_markup=admin_home_markup(context)
     )
@@ -118,26 +124,28 @@ async def receive_chat_id(update: Update, context: BotContext) -> int | None:
     return ConversationHandler.END
 
 
-def _start_in_background(update: Update, context: BotContext, recipients: Iterable[int]) -> None:
-    assert update.effective_chat is not None
-    admin_chat_id = update.effective_chat.id
+@guard(permission=Permission.BROADCAST)
+async def cancel_broadcast(update: Update, context: BotContext) -> None:
+    query = update.callback_query
+    assert query is not None
+    cancelled = await service.cancel(context.bot, int(get_arg(query.data)))
+    await query.answer(
+        context.t("broadcast.cancel_done" if cancelled else "broadcast.already_finished")
+    )
+
+
+async def _enqueue(update: Update, context: BotContext, recipients: Iterable[int]) -> None:
+    assert update.effective_chat is not None and context.db_user is not None
     from_chat_id, message_id = context.user_data.pop(MESSAGE_KEY)
-    lang, targets = context.lang, list(recipients)
-
-    async def run() -> None:
-        result = await broadcast(context.bot, from_chat_id, message_id, targets)
-        await context.bot.send_message(
-            admin_chat_id,
-            t(
-                lang,
-                "broadcast.finished",
-                sent=result.sent,
-                failed=result.failed,
-                blocked=len(result.blocked),
-            ),
-        )
-
-    context.application.create_task(run(), update=update, name="broadcast")
+    await service.enqueue(
+        context.bot,
+        lang=context.lang,
+        created_by=context.db_user.user_id,
+        report_chat_id=update.effective_chat.id,
+        from_chat_id=from_chat_id,
+        message_id=message_id,
+        recipients=recipients,
+    )
 
 
 ask_message_handler = CallbackQueryHandler(ask_message, pattern(CB.MENU))
@@ -169,5 +177,14 @@ handlers = [
             ask_message_handler,
             CallbackQueryHandler(show_audience, pattern(CB.AUDIENCE)),
         ],
-    )
+    ),
+    CallbackQueryHandler(cancel_broadcast, arg_pattern(CB.CANCEL)),
 ]
+
+
+def schedule_queue(app: Application[Any, Any, Any, Any, Any, Any]) -> None:
+    """Works off queued broadcasts, including ones interrupted by a restart."""
+    if app.job_queue is not None:
+        app.job_queue.run_repeating(
+            service.queue_job, interval=service.TICK_SECONDS, first=1, name="broadcast.queue"
+        )
