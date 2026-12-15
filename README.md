@@ -30,8 +30,13 @@ Out of the box you get:
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e .
 cp .env.example .env                                 # set BOT_TOKEN and OWNER_ID
+python -m bot check                                  # optional preflight, no Telegram calls
 python -m bot
 ```
+
+`python -m bot check` validates the settings, applies migrations and loads every feature
+without connecting to Telegram, so it's a safe first step on a new server
+(`docker compose run --rm bot python -m bot check` with Docker).
 
 Open your bot, send `/start` (user view) and `/admin` (admin panel).
 
@@ -224,7 +229,10 @@ ruff check . && ruff format --check . && mypy && pytest
 python -m pip_audit --skip-editable                # known vulnerabilities in dependencies
 ```
 
-CI runs all of the above on every push and weekly; Dependabot opens weekly update PRs.
+CI runs all of the above on every push and weekly, and also builds the Docker image and runs
+`python -m bot check` inside it against SQLite and PostgreSQL. Dependabot opens weekly update
+PRs; new Python versions and major PostgreSQL versions are excluded on purpose (they need a
+planned upgrade, see `.github/dependabot.yml`).
 Release notes are in [CHANGELOG.md](CHANGELOG.md).
 
 ## License

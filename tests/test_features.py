@@ -31,6 +31,15 @@ def test_application_builds_and_wires_features() -> None:
     assert len(callbacks) == len(set(callbacks))
 
 
+def test_check_command(capsys: pytest.CaptureFixture[str]) -> None:
+    from bot.__main__ import main
+
+    main(["check"])
+    out = capsys.readouterr().out
+    assert out.startswith("OK: settings valid, sqlite database migrated")
+    assert "Telegram was not contacted" in out
+
+
 def test_run_migrations_leaves_a_usable_event_loop(tmp_path: Path) -> None:
     from bot.__main__ import run_migrations
 

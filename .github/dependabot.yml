@@ -22,8 +22,18 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # A new Python version (3.12 -> 3.13) is a deliberate upgrade: change the Dockerfile,
+      # CI's python-version and requires-python together, then run the full suite.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: docker-compose  # postgres image
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # A major Postgres version can't open the previous version's data volume:
+      # it needs a dump/restore (or pg_upgrade), so it's never an automatic bump.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]

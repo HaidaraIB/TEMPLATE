@@ -36,3 +36,24 @@ jobs:
         run: |
           alembic upgrade head
           alembic check
+
+  docker:
+    # Builds the real image (so Dependabot's base-image PRs are actually tested) and runs the
+    # preflight inside it against SQLite and against the Postgres service from docker-compose.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build image
+        run: |
+          printf 'BOT_TOKEN=0:ci\nOWNER_ID=1\n' > .env
+          docker compose build bot
+      - name: Preflight on SQLite
+        run: docker compose run --rm --no-deps bot python -m bot check
+      - name: Preflight on PostgreSQL
+        run: |
+          echo 'DATABASE_URL=postgresql+asyncpg://bot:bot@db:5432/bot' >> .env
+          docker compose --profile postgres up -d --wait db
+          docker compose --profile postgres run --rm bot sh -c "python -m bot check && alembic check"
+      - name: Clean up
+        if: always()
+        run: docker compose --profile postgres down -v

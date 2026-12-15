@@ -6,6 +6,18 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Upgrading a bot built on an older version: pull the changes, then start the bot as usual.
 Database migrations run automatically on startup.
 
+## [2.3.1] - 2026-12-15
+
+### Added
+- `python -m bot check`: deploy preflight that validates settings, applies migrations and
+  builds the app without contacting Telegram.
+- CI builds the Docker image and runs the preflight inside it on SQLite and PostgreSQL, so
+  base-image updates are tested for real.
+
+### Changed
+- Dependabot no longer proposes new Python versions or major PostgreSQL versions; both need a
+  planned upgrade (a major Postgres version can't read the previous data volume).
+
 ## [2.3.0] - 2026-12-15
 
 ### Added
@@ -70,6 +82,7 @@ Complete rewrite into a layered, typed, tested framework. Not backwards compatib
 The original template: python-telegram-bot with admins, permissions, broadcast, force-join,
 ban, users export and an ID finder.
 
+[2.3.1]: https://github.com/HaidaraIB/TEMPLATE/compare/v2.3.0...v2.3.1
 [2.3.0]: https://github.com/HaidaraIB/TEMPLATE/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/HaidaraIB/TEMPLATE/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/HaidaraIB/TEMPLATE/compare/v2.0.0...v2.1.0
