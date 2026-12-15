@@ -4,27 +4,27 @@ version = "2.0.0"
 description = "Production-ready python-telegram-bot template: admins, permissions, broadcast, force-join, i18n."
 requires-python = ">=3.12"
 dependencies = [
-    "python-telegram-bot[job-queue,callback-data,rate-limiter]==22.1",
-    "ptbcontrib @ git+https://github.com/python-telegram-bot/ptbcontrib.git@c58c52ecee33b0ab50dc9337d8553259e7a38e81",
-    "SQLAlchemy[asyncio]>=2.0.40",
-    "aiosqlite>=0.20",
-    "alembic>=1.16",
-    "pydantic-settings>=2.6",
-    "openpyxl>=3.1",
-    "cachetools>=5.5",
+    "python-telegram-bot[job-queue,callback-data,rate-limiter]==22.8",
+    "ptbcontrib @ git+https://github.com/python-telegram-bot/ptbcontrib.git@3fccff10526d19a21f595a23529102a1dd13f976",
+    "SQLAlchemy[asyncio]>=2.1.10",
+    "aiosqlite>=0.22",
+    "alembic>=1.20",
+    "pydantic-settings>=2.16",
+    "openpyxl>=3.1.5",
+    "cachetools>=7",  # python-telegram-bot caps it below 8
 ]
 
 [project.optional-dependencies]
-postgres = ["asyncpg>=0.30", "psycopg[binary]>=3.2"]
-mtproto = ["telethon>=1.40", "cryptg>=0.5"]
+postgres = ["asyncpg>=0.32", "psycopg[binary]>=3.3"]
+mtproto = ["telethon>=1.46", "cryptg>=0.6"]
 
 [dependency-groups]
 dev = [
-    "pytest>=8",
-    "pytest-asyncio>=0.25",
-    "ruff>=0.8",
-    "mypy>=1.13",
-    "pre-commit>=4",
+    "pytest>=9.2",
+    "pytest-asyncio>=1.5",
+    "ruff>=0.17.7",
+    "mypy>=2.4",
+    "pre-commit>=4.7",
 ]
 
 [build-system]

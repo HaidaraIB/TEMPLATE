@@ -14,14 +14,14 @@ services:
         required: false
 
   db:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     profiles: ["postgres"]
     environment:
       POSTGRES_USER: bot
       POSTGRES_PASSWORD: bot
       POSTGRES_DB: bot
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql  # Postgres 18+ layout
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U bot"]
       interval: 5s
