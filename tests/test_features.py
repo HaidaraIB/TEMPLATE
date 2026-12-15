@@ -1,0 +1,91 @@
+from datetime import UTC, datetime
+from io import BytesIO
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+from openpyxl import load_workbook
+from telegram.constants import ChatMemberStatus
+from telegram.error import BadRequest, Forbidden
+
+from bot.app import build_application
+from bot.config import get_settings
+from bot.core.db import session_scope
+from bot.core.menu import ADMIN_MENU, USER_MENU
+from bot.features.broadcast.service import send_copies
+from bot.features.force_join import service as force_join
+from bot.features.users.service import build_users_workbook
+from bot.models import Language, User
+from bot.repositories import ForceJoinChatRepository
+
+
+def test_application_builds_and_wires_features() -> None:
+    app = build_application(get_settings())
+    assert min(app.handlers) == -100  # user loader runs first
+    assert [m.callback_data for m in USER_MENU] == ["settings.menu"]
+    assert len(ADMIN_MENU) == 6
+    callbacks = [m.callback_data for m in ADMIN_MENU]
+    assert len(callbacks) == len(set(callbacks))
+
+
+async def test_send_copies_counts_failures() -> None:
+    bot = SimpleNamespace(
+        copy_message=AsyncMock(side_effect=[None, Forbidden("blocked"), BadRequest("gone"), None])
+    )
+    result = await send_copies(bot, 1, 99, [10, 11, 12, 13])  # type: ignore[arg-type]
+    assert (result.sent, result.failed) == (2, 2)
+    bot.copy_message.assert_awaited_with(13, 1, 99)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("@chan", "https://t.me/chan"),
+        ("  https://t.me/+abc ", "https://t.me/+abc"),
+        ("http://t.me/x", "http://t.me/x"),
+        ("@", None),
+        ("t.me/x", None),
+        ("https://evil.com", None),
+    ],
+)
+def test_normalize_link(text: str, expected: str | None) -> None:
+    assert force_join.normalize_link(text) == expected
+
+
+@pytest.mark.usefixtures("database")
+async def test_missing_chats() -> None:
+    async with session_scope() as s:
+        repo = ForceJoinChatRepository(s)
+        await repo.upsert(-1, link="https://t.me/a", title="joined")
+        await repo.upsert(-2, link="https://t.me/b", title="left")
+        await repo.upsert(-3, link="https://t.me/c", title="bot not admin")
+
+    statuses = {-1: ChatMemberStatus.MEMBER, -2: ChatMemberStatus.LEFT}
+
+    async def get_chat_member(chat_id: int, user_id: int) -> SimpleNamespace:
+        if chat_id not in statuses:
+            raise BadRequest("not enough rights")
+        return SimpleNamespace(status=statuses[chat_id])
+
+    bot = SimpleNamespace(get_chat_member=get_chat_member)
+    missing = await force_join.missing_chats(bot, 42)  # type: ignore[arg-type]
+    assert [c.chat_title for c in missing] == ["left"]
+
+
+def test_users_workbook() -> None:
+    users = [
+        User(
+            user_id=7,
+            name="Ann",
+            username=None,
+            lang=Language.ARABIC,
+            is_admin=True,
+            is_banned=False,
+            created_at=datetime(2026, 1, 2, tzinfo=UTC),
+        )
+    ]
+    ws = load_workbook(BytesIO(build_users_workbook(users, Language.ENGLISH))).active
+    assert ws is not None
+    rows = list(ws.iter_rows(values_only=True))
+    assert rows[0][0] == "User ID"
+    assert rows[1] == (7, "N/A", "Ann", "العربية 🇸🇦", "Yes", "No", "2026-01-02 00:00:00")

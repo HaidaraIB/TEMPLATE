@@ -1,0 +1,48 @@
+"""Runs before every handler (group `USER_LOADER_GROUP`).
+
+- registers / refreshes the Telegram user (private chats only)
+- puts the DB user on `context.db_user`
+- silently drops updates from banned users
+"""
+
+from telegram import Update
+from telegram.constants import ChatType
+from telegram.ext import ApplicationHandlerStop, TypeHandler
+
+from bot.config import get_settings
+from bot.core.context import BotContext
+from bot.core.db import session_scope
+from bot.models import User
+from bot.repositories import UserRepository
+
+USER_LOADER_GROUP = -100
+FIRST_GATE_GROUP = -99  # feature gates (e.g. force-join) get -99, -98, ... after the loader
+
+
+async def load_user(update: Update, context: BotContext) -> None:
+    tg_user = update.effective_user
+    if tg_user is None or tg_user.is_bot:
+        return
+
+    settings = get_settings()
+    chat = update.effective_chat
+    async with session_scope() as session:
+        repo = UserRepository(session)
+        user: User | None
+        if chat is not None and chat.type == ChatType.PRIVATE:
+            user = await repo.upsert(
+                tg_user.id,
+                name=tg_user.full_name,
+                username=tg_user.username,
+                lang=settings.default_language,
+                is_admin=tg_user.id == settings.owner_id,
+            )
+        else:
+            user = await repo.get(tg_user.id)
+
+    context.db_user = user
+    if user is not None and user.is_banned and not context.is_owner:
+        raise ApplicationHandlerStop
+
+
+user_loader = TypeHandler(Update, load_user)

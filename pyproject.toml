@@ -1,0 +1,63 @@
+[project]
+name = "telegram-bot-template"
+version = "2.0.0"
+description = "Production-ready python-telegram-bot template: admins, permissions, broadcast, force-join, i18n."
+requires-python = ">=3.12"
+dependencies = [
+    "python-telegram-bot[job-queue,callback-data,rate-limiter]==22.1",
+    "ptbcontrib @ git+https://github.com/python-telegram-bot/ptbcontrib.git@c58c52ecee33b0ab50dc9337d8553259e7a38e81",
+    "SQLAlchemy[asyncio]>=2.0.40",
+    "aiosqlite>=0.20",
+    "alembic>=1.16",
+    "pydantic-settings>=2.6",
+    "openpyxl>=3.1",
+    "cachetools>=5.5",
+]
+
+[project.optional-dependencies]
+postgres = ["asyncpg>=0.30", "psycopg[binary]>=3.2"]
+mtproto = ["telethon>=1.40", "cryptg>=0.5"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.25",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pre-commit>=4",
+]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["bot*"]
+
+[tool.setuptools.package-data]
+bot = ["locales/*.json"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ASYNC", "BLE", "RET"]
+ignore = ["RUF001", "RUF003"]  # Arabic text and emoji in strings/comments are intentional
+
+[tool.mypy]
+python_version = "3.12"
+packages = ["bot"]
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+filterwarnings = [
+    "ignore:.*CallbackQueryHandler:telegram.warnings.PTBUserWarning",
+    "ignore:Tasks created via:telegram.warnings.PTBUserWarning",  # flow tests don't start the app
+]

@@ -1,7 +1,15 @@
-data/*
+data/
 .env
 __pycache__/
+*.py[cod]
+.venv/
 *.session
 *.session-journal
-test.py
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
 errors.txt
+test.py
